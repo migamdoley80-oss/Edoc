@@ -1,0 +1,5 @@
+{
+  "name": "Edoc",
+  "description": "Generate Excel, PowerPoint, and Word documents from your data using AI.",
+  "requestFramePermissions": ["camera"]
+}
