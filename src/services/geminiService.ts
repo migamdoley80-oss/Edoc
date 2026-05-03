@@ -1,20 +1,34 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from "@google/genai";
 import { jsonrepair } from "jsonrepair";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 async function generateWithFallback(options: any, isImageGeneration = false) {
   try {
-    return await ai.models.generateContent(options);
+    const response = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ options }),
+    });
+    
+    if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Generation failed");
+    }
+
+    return await response.json();
   } catch (error: any) {
-    const isQuotaError = error.status === 'RESOURCE_EXHAUSTED' || error.message?.includes('429') || error.message?.includes('quota');
+    const isQuotaError = error.status === 'RESOURCE_EXHAUSTED' || error.message?.includes('429') || error.message?.includes('quota') || error.message?.includes('Quota');
     if (isQuotaError) {
       console.warn(`Quota exceeded for ${options.model}. Falling back to a lighter model.`);
       const fallbackModel = isImageGeneration ? 'gemini-2.5-flash-image' : 'gemini-3-flash-preview';
-      // Attempt fallback
       try {
         const fallbackOptions = { ...options, model: fallbackModel };
-        return await ai.models.generateContent(fallbackOptions);
+        const response = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ options: fallbackOptions }),
+        });
+        if (!response.ok) throw new Error("Fallback failed");
+        return await response.json();
       } catch (fallbackError: any) {
         throw new Error(`API Quota Exceeded. Please check your billing details or try again later. Both primary and fallback models failed.`);
       }
